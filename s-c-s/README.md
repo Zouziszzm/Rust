@@ -1,49 +1,62 @@
 ---
 title: Simple Channel Chat
-subtext: Text-only CLI chat with channels. Create a channel, share a code, and let others join.
+subtext: Lightweight terminal chat CLI with channels, multi-tab DMs, and real-time autocomplete.
 order: 3
 portfolioMode: summary
-date: Apr 2026
-stack: [Rust, ratatui, TCP]
+date: Nov 2026
+stack: [Rust, ratatui, crossbeam-channel, TCP]
 extent: [Develop]
 contribution: Solo Developer
 category: Personal
+images:
+  - https://raw.githubusercontent.com/Zouziszzm/Rust/main/s-c-s/screenshots/01-channel-view.png
+  - https://raw.githubusercontent.com/Zouziszzm/Rust/main/s-c-s/screenshots/02-direct-message.png
+  - https://raw.githubusercontent.com/Zouziszzm/Rust/main/s-c-s/screenshots/03-autocomplete.png
+  - https://raw.githubusercontent.com/Zouziszzm/Rust/main/s-c-s/screenshots/04-help-menu.png
 ---
 
 # s-c-s — Simple Channel Chat
 
 ## Portfolio
 
-**s-c-s** (Simple Channel Chat) is a text-only CLI chat app built around channels. Create a room, share a short code, and anyone with the code can join — on the same machine, over LAN, or through Tailscale without opening ports on the public internet.
+**s-c-s** (Simple Channel Chat) is a text-only terminal chat application built in Rust with channels, direct messaging, and multi-tab conversations. It runs over local networks or VPNs (like Tailscale) without requiring external accounts or third-party web services.
 
-There are no accounts and no web UI. A small TCP server holds channels in memory; clients connect with a nickname and either create a new channel or join an existing one by code. Broadcast messages go to everyone in the channel; `/dm` sends a private message to one member. The creator can toggle save-chat so each client keeps a local history file under `~/.local/share/s-c-s/`.
+A lightweight TCP server coordinates in-memory channels with random or custom channel codes. The client features a multi-tab `ratatui` terminal interface: broadcast channel chat on one tab, 1-on-1 private DM conversations on separate tabs, a real-time `/dm` autocomplete dropdown, and a live searchable member directory for busy rooms.
 
-The interface is split into two phases: **setup** (server IP, nickname, create/join) via `inquire` arrow-key prompts, then **in-channel chat** as a `ratatui` TUI — messages on the left, member list on the right, input box at the bottom. Each nickname gets a stable color via `owo-colors`, so conversations stay readable in a busy channel.
+Packaged to be installed globally and run like `nvim` (`cargo install --path .`), it supports both an interactive arrow-key setup prompt and non-interactive command-line flags for instant pair programming or coordination.
 
-I wanted something lightweight for quick coordination between machines I already control — pairing sessions, debugging together, or chatting on a LAN without installing Slack or Discord.
+### Features
 
-### UI
+- **Multi-Tab Conversations**: Dedicated tabs for the main channel and each active private DM (`[ #ABC123 ] [ @Malik ]`), switched with <kbd>Tab</kbd> or <kbd>Shift</kbd>+<kbd>Tab</kbd>.
+- **Real-Time `/dm` Autocomplete**: Typing `/dm ` or `/dm <prefix>` pops up an interactive completion overlay to cycle and select users.
+- **Searchable Member Picker**: `/dm` opens a dialog with a live search bar (`Search Member: 🔍 malik▎`) to filter members on the fly.
+- **Custom Channel IDs**: Join or create rooms with custom human-readable names (`--create team-chat`) or 6-character random codes.
+- **Local History Persistence**: Optional channel persistence stored locally in JSONL format under `~/.local/share/s-c-s/`.
 
-- **Setup** uses `inquire` — arrow-key menus and prompts for server IP, nickname, create/join
-- **In-channel chat** uses `ratatui` — split view with messages, member list, and input box
-- **Colors** via `owo-colors` + ratatui styles — each member has a stable color
+### Usage
 
-```
-┌─ s-c-s ──────────────────────────────────────────────────────┐
-│ Channel ABC123  |  2 member(s)  |  you: alice                │
-├──────────────────────────────┬───────────────────────────────┤
-│ Messages                     │ Members (2)                   │
-│ [alice] hello                │ alice (you)                   │
-│ [bob] hi there               │ bob                           │
-├──────────────────────────────┴───────────────────────────────┤
-│ Message                                                      │
-│ > hello_                                                     │
-├──────────────────────────────────────────────────────────────┤
-│ Type a message or /help  |  Enter send  PgUp/Dn scroll       │
-└──────────────────────────────────────────────────────────────┘
+Install globally and run from anywhere:
+
+```bash
+cargo install --path .
+s-c-s
 ```
 
-**TUI keys:** Enter send · Esc clear · PgUp/PgDn scroll · `/help` toggle help · Ctrl+C quit
+Non-interactive launch:
+
+```bash
+# Create custom channel
+s-c-s --server 127.0.0.1:4000 --nick Farhaan --create my-room
+
+# Join channel
+s-c-s --server 127.0.0.1:4000 --nick Malik --join my-room
+```
+
+### Shortcuts
+
+- **Tabs & Chat**: <kbd>Tab</kbd> switch conversation / complete autocomplete · <kbd>Shift</kbd>+<kbd>Tab</kbd> previous tab · <kbd>Enter</kbd> send / open DM · <kbd>Esc</kbd> return to channel / cancel
+- **Editing & Navigation**: Mouse Wheel / <kbd>PgUp</kbd> / <kbd>PgDn</kbd> scroll · <kbd>Left</kbd> / <kbd>Right</kbd> cursor · <kbd>Ctrl</kbd>+<kbd>W</kbd> delete word · <kbd>Ctrl</kbd>+<kbd>U</kbd> clear line
+- **Commands**: `/dm` open member picker · `/dm <user> <message>` send direct message · `/close` close active DM tab · `/savechat` toggle history · `/help` toggle help · <kbd>Ctrl</kbd>+<kbd>C</kbd> quit
 
 ## Development
 

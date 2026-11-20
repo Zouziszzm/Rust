@@ -33,15 +33,19 @@ pub enum SessionEnd {
     Quit,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum InputAction {
     ChannelMessage(String),
+    DirectMessage { to: String, text: String },
     OpenDmPicker,
     OpenSaveChatPicker,
     ShowMembers,
     Help,
     Switch,
     Quit,
+    CloseConversation,
+    ToggleDmFilter,
+    ShowAllMessages,
     Error(String),
 }
 
@@ -96,13 +100,32 @@ pub fn parse_input(line: &str, _state: &ChannelState) -> Option<InputAction> {
         "/switch" => return Some(InputAction::Switch),
         "/quit" => return Some(InputAction::Quit),
         "/dm" => return Some(InputAction::OpenDmPicker),
+        "/dms" => return Some(InputAction::ToggleDmFilter),
+        "/all" => return Some(InputAction::ShowAllMessages),
+        "/close" | "/c" => return Some(InputAction::CloseConversation),
         "/savechat" => return Some(InputAction::OpenSaveChatPicker),
         _ => {}
     }
 
     if line.starts_with("/dm ") {
+        let rest = line["/dm ".len()..].trim();
+        if let Some((target, text)) = rest.split_once(char::is_whitespace) {
+            let target = target.trim();
+            let text = text.trim();
+            if !target.is_empty() && !text.is_empty() {
+                return Some(InputAction::DirectMessage {
+                    to: target.to_string(),
+                    text: text.to_string(),
+                });
+            }
+        } else if !rest.is_empty() {
+            return Some(InputAction::DirectMessage {
+                to: rest.to_string(),
+                text: String::new(),
+            });
+        }
         return Some(InputAction::Error(
-            "use /dm then Tab to pick a member".into(),
+            "usage: /dm or /dm <user> <message>".into(),
         ));
     }
 
@@ -144,5 +167,36 @@ mod tests {
     fn rejects_spaces_in_nickname() {
         assert!(validate_nickname("farhaan 2").is_err());
         assert!(validate_nickname("farhaan_2").is_ok());
+    }
+
+    #[test]
+    fn parses_dm_and_filter_commands() {
+        let state = ChannelState {
+            code: "ABC123".into(),
+            members: vec![],
+            my_name: "alice".into(),
+            save_chat: false,
+            creator: "alice".into(),
+        };
+
+        assert_eq!(parse_input("/dm", &state), Some(InputAction::OpenDmPicker));
+        assert_eq!(parse_input("/dms", &state), Some(InputAction::ToggleDmFilter));
+        assert_eq!(parse_input("/all", &state), Some(InputAction::ShowAllMessages));
+        assert_eq!(parse_input("/close", &state), Some(InputAction::CloseConversation));
+        assert_eq!(parse_input("/c", &state), Some(InputAction::CloseConversation));
+        assert_eq!(
+            parse_input("/dm bob", &state),
+            Some(InputAction::DirectMessage {
+                to: "bob".into(),
+                text: "".into(),
+            })
+        );
+        assert_eq!(
+            parse_input("/dm bob hello there", &state),
+            Some(InputAction::DirectMessage {
+                to: "bob".into(),
+                text: "hello there".into(),
+            })
+        );
     }
 }

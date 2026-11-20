@@ -98,18 +98,40 @@ fn handle_client_message(
         ClientMessage::Register { .. } => {
             send_error(clients, id, "already registered");
         }
-        ClientMessage::CreateChannel { save_chat } => {
+        ClientMessage::CreateChannel { save_chat, code } => {
             if clients.get(&id).and_then(|c| c.channel.as_ref()).is_some() {
                 send_error(clients, id, "leave your current channel first");
                 return;
             }
+
+            let code = match code.map(|c| c.trim().to_uppercase()).filter(|c| !c.is_empty()) {
+                Some(custom) => {
+                    if custom.len() > 32
+                        || !custom
+                            .chars()
+                            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+                    {
+                        send_error(
+                            clients,
+                            id,
+                            "invalid channel code: use 1-32 letters, digits, - or _",
+                        );
+                        return;
+                    }
+                    if channels.contains_key(&custom) {
+                        send_error(clients, id, "channel already exists — join it instead");
+                        return;
+                    }
+                    custom
+                }
+                None => unique_channel_code(&channels),
+            };
 
             let creator_name = clients
                 .get(&id)
                 .map(|c| c.name.clone())
                 .unwrap_or_else(|| "unknown".into());
 
-            let code = unique_channel_code(&channels);
             channels.insert(
                 code.clone(),
                 ChannelMeta {
@@ -528,7 +550,13 @@ mod tests {
         );
         assert!(matches!(read_json(&mut alice), ServerMessage::Registered { .. }));
 
-        send_json(&mut alice, &ClientMessage::CreateChannel { save_chat: false });
+        send_json(
+            &mut alice,
+            &ClientMessage::CreateChannel {
+                save_chat: false,
+                code: None,
+            },
+        );
         let code = match read_json(&mut alice) {
             ServerMessage::ChannelCreated { info } => {
                 assert_eq!(info.members.len(), 1);

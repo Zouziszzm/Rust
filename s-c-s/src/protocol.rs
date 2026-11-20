@@ -17,13 +17,28 @@ pub struct ChannelInfo {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    Register { name: String },
-    CreateChannel { save_chat: bool },
-    JoinChannel { code: String },
+    Register {
+        name: String,
+    },
+    CreateChannel {
+        save_chat: bool,
+        #[serde(default)]
+        code: Option<String>,
+    },
+    JoinChannel {
+        code: String,
+    },
     LeaveChannel,
-    ChannelMessage { text: String },
-    DirectMessage { to: String, text: String },
-    SetSaveChat { enabled: bool },
+    ChannelMessage {
+        text: String,
+    },
+    DirectMessage {
+        to: String,
+        text: String,
+    },
+    SetSaveChat {
+        enabled: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -77,7 +92,10 @@ mod tests {
 
     #[test]
     fn roundtrip_client_message() {
-        let msg = ClientMessage::CreateChannel { save_chat: true };
+        let msg = ClientMessage::CreateChannel {
+            save_chat: true,
+            code: Some("CUSTOM1".into()),
+        };
         let line = encode_client(&msg).unwrap();
         let decoded = decode_client(&line).unwrap();
         assert_eq!(msg, decoded);

@@ -3,23 +3,71 @@ use std::net::TcpStream;
 use std::thread;
 
 use anyhow::{Context, Result};
+use clap::Parser;
 use crossbeam_channel::{unbounded, Receiver, Sender};
 use inquire::{Confirm, Select, Text};
 use owo_colors::OwoColorize;
 
 use crate::protocol::{
-    ClientMessage, ServerMessage, decode_server, encode_client,
+    decode_server, encode_client, ClientMessage, ServerMessage,
 };
 use crate::session::{validate_nickname, ChannelState, SessionEnd};
 use crate::style::{paint_channel_code, paint_error, paint_member, paint_success};
 use crate::tui;
 use crate::{normalize_addr, DEFAULT_ADDR};
 
-pub fn run() -> Result<()> {
-    print_banner();
+#[derive(Parser, Debug)]
+#[command(
+    name = "s-c-s",
+    about = "Simple channel-based terminal chat",
+    version,
+    long_about = "A fast, lightweight, keyboard-driven terminal chat app for channels and direct messaging."
+)]
+pub struct Cli {
+    /// Server address (defaults to 127.0.0.1:8080)
+    #[arg(short, long)]
+    pub server: Option<String>,
 
-    let addr = prompt_server_addr()?;
-    let nickname = prompt_nickname()?;
+    /// Nickname to use (e.g. alice, farhaan_2)
+    #[arg(short, long)]
+    pub nick: Option<String>,
+
+    /// Create a channel (optional custom code/name, or leave empty for random)
+    #[arg(short, long, num_args(0..=1), default_missing_value = "")]
+    pub create: Option<String>,
+
+    /// Join an existing channel by code/name
+    #[arg(short, long)]
+    pub join: Option<String>,
+
+    /// Save chat history locally to ~/.local/share/s-c-s/
+    #[arg(long)]
+    pub save_chat: bool,
+}
+
+pub fn run() -> Result<()> {
+    let args = Cli::parse();
+    run_with_args(args)
+}
+
+pub fn run_with_args(args: Cli) -> Result<()> {
+    let addr = match &args.server {
+        Some(s) => normalize_addr(s),
+        None => {
+            print_banner();
+            prompt_server_addr()?
+        }
+    };
+
+    let nickname = match &args.nick {
+        Some(n) => validate_nickname(n).map_err(|e| anyhow::anyhow!(e))?,
+        None => {
+            if args.server.is_some() {
+                print_banner();
+            }
+            prompt_nickname()?
+        }
+    };
 
     let mut stream = TcpStream::connect(&addr)
         .with_context(|| format!("could not connect to {addr} — is chat-server running?"))?;
@@ -38,13 +86,38 @@ pub fn run() -> Result<()> {
 
     wait_for_registered(&incoming_rx)?;
 
+    let mut initial_action = if let Some(code_arg) = args.create {
+        let code = if code_arg.trim().is_empty() {
+            None
+        } else {
+            Some(code_arg.trim().to_uppercase())
+        };
+        outgoing_tx.send(ClientMessage::CreateChannel {
+            save_chat: args.save_chat,
+            code,
+        })?;
+        Some(wait_for_channel_entry(&incoming_rx, &nickname)?)
+    } else if let Some(code) = args.join {
+        outgoing_tx.send(ClientMessage::JoinChannel {
+            code: code.trim().to_uppercase(),
+        })?;
+        Some(wait_for_channel_entry(&incoming_rx, &nickname)?)
+    } else {
+        None
+    };
+
     loop {
-        match channel_menu(&incoming_rx, &outgoing_tx, &nickname)? {
-            MenuChoice::Enter(channel) => match tui::run_channel_session(channel, &incoming_rx, &outgoing_tx)? {
-                SessionEnd::Switch => continue,
-                SessionEnd::Quit => break,
+        let channel = match initial_action.take() {
+            Some(ch) => ch,
+            None => match channel_menu(&incoming_rx, &outgoing_tx, &nickname)? {
+                MenuChoice::Enter(ch) => ch,
+                MenuChoice::Quit => break,
             },
-            MenuChoice::Quit => break,
+        };
+
+        match tui::run_channel_session(channel, &incoming_rx, &outgoing_tx)? {
+            SessionEnd::Switch => continue,
+            SessionEnd::Quit => break,
         }
     }
 
@@ -106,11 +179,19 @@ fn channel_menu(
 
         match choice {
             Ok("Create a channel") => {
+                let custom_code = Text::new("Channel name / code (leave blank for random)")
+                    .with_help_message("e.g. dev-team, rust-room, or press Enter for a random 6-letter code")
+                    .prompt()?;
+                let code = if custom_code.trim().is_empty() {
+                    None
+                } else {
+                    Some(custom_code.trim().to_uppercase())
+                };
                 let save_chat = Confirm::new("Save chat on this device?")
                     .with_help_message("When on, messages are stored locally in ~/.local/share/s-c-s")
                     .with_default(false)
                     .prompt()?;
-                outgoing_tx.send(ClientMessage::CreateChannel { save_chat })?;
+                outgoing_tx.send(ClientMessage::CreateChannel { save_chat, code })?;
                 return Ok(MenuChoice::Enter(wait_for_channel_entry(
                     incoming_rx, my_name,
                 )?));
