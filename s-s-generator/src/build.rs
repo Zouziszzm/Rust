@@ -3,6 +3,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use walkdir::WalkDir;
 
+use crate::color::Paint;
 use crate::frontmatter::parse_front_matter;
 use crate::markdown::render_markdown;
 use crate::template::apply_template;
@@ -10,8 +11,23 @@ use crate::walker::{find_markdown_files, read_file};
 
 pub fn build_page(md_path: &Path, template_path: &Path, out_path: &Path) -> Result<()> {
     let raw = read_file(md_path)?;
-    let template = read_file(template_path)?;
     let parsed = parse_front_matter(&raw)?;
+
+    // Allow per-page template override via front-matter `template:` field.
+    // The value is treated as a path relative to the directory containing
+    // the default template.
+    let resolved_template: std::path::PathBuf;
+    let effective_template = if let Some(ref tpl) = parsed.front_matter.template {
+        resolved_template = template_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(tpl);
+        &resolved_template
+    } else {
+        template_path
+    };
+
+    let template = read_file(effective_template)?;
     let html_body = render_markdown(parsed.body);
     let page = apply_template(&template, &parsed.front_matter, &html_body);
 
@@ -20,7 +36,8 @@ pub fn build_page(md_path: &Path, template_path: &Path, out_path: &Path) -> Resu
             .with_context(|| format!("failed to create {}", parent.display()))?;
     }
 
-    std::fs::write(out_path, page).with_context(|| format!("failed to write {}", out_path.display()))?;
+    std::fs::write(out_path, page)
+        .with_context(|| format!("failed to write {}", out_path.display()))?;
     Ok(())
 }
 
@@ -31,21 +48,38 @@ pub fn build_site(
     assets_dir: &Path,
 ) -> Result<usize> {
     let markdown_files = find_markdown_files(input_dir)?;
-    let count = markdown_files.len();
+    let total = markdown_files.len();
 
-    for md_path in &markdown_files {
+    for (i, md_path) in markdown_files.iter().enumerate() {
         let relative = md_path
             .strip_prefix(input_dir)
             .with_context(|| format!("{} is not under {}", md_path.display(), input_dir.display()))?;
 
         let html_relative = relative.with_extension("html");
-        let out_path = output_dir.join(html_relative);
+        let out_path = output_dir.join(&html_relative);
 
-        build_page(md_path, template_path, &out_path)?;
+        let label = format!("[{}/{}]", i + 1, total);
+        match build_page(md_path, template_path, &out_path) {
+            Ok(()) => eprintln!(
+                "  {} {} \u{2192} {}",
+                label.dimmed(),
+                md_path.display().to_string().cyan(),
+                out_path.display().to_string().green(),
+            ),
+            Err(e) => {
+                eprintln!(
+                    "  {} {} {}",
+                    "error".red().bold(),
+                    md_path.display().to_string().cyan(),
+                    e.to_string().red(),
+                );
+                return Err(e);
+            }
+        }
     }
 
     copy_static_assets(assets_dir, output_dir, input_dir)?;
-    Ok(count)
+    Ok(total)
 }
 
 fn copy_static_assets(assets_dir: &Path, output_dir: &Path, input_dir: &Path) -> Result<()> {
@@ -83,8 +117,15 @@ fn copy_static_assets(assets_dir: &Path, output_dir: &Path, input_dir: &Path) ->
                 .with_context(|| format!("failed to create {}", parent.display()))?;
         }
 
-        std::fs::copy(path, &dest)
-            .with_context(|| format!("failed to copy {} to {}", path.display(), dest.display()))?;
+        std::fs::copy(path, &dest).with_context(|| {
+            format!("failed to copy {} to {}", path.display(), dest.display())
+        })?;
+
+        eprintln!(
+            "  {} {}",
+            "asset".dimmed(),
+            dest.display().to_string().dimmed(),
+        );
     }
 
     Ok(())

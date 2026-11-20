@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{description}}">
+  <title>s-s-generator — Static Site Generator in Rust</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="nav-brand" href="/">⚡ s-s-generator</a>
+    <ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/about.html">About</a></li>
+      <li><a href="/posts/getting-started.html">Docs</a></li>
+      <li><a href="/posts/showcase.html">Showcase</a></li>
+      <li><a class="nav-gh" href="https://github.com">GitHub ↗</a></li>
+    </ul>
+  </nav>
+
+  {{content}}
+
+  <footer class="site-footer">
+    <p>Built with <strong>s-s-generator</strong> — a fast static site generator written in Rust.</p>
+  </footer>
+</body>
+</html>

@@ -2,16 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>{{title}}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{description}}">
+  <title>{{title}} · s-s-generator</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <h1>{{title}}</h1>
-    <p class="date">{{date}}</p>
-  </header>
-  <main>
+  <nav class="site-nav">
+    <a class="nav-brand" href="/">⚡ s-s-generator</a>
+    <ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/about.html">About</a></li>
+      <li><a href="/posts/getting-started.html">Docs</a></li>
+      <li><a href="/posts/showcase.html">Showcase</a></li>
+      <li><a class="nav-gh" href="https://github.com">GitHub ↗</a></li>
+    </ul>
+  </nav>
+
+  <main class="page">
+    <header class="page-header">
+      <h1 class="page-title">{{title}}</h1>
+      <p class="page-date">{{date}}</p>
+    </header>
     {{content}}
   </main>
+
+  <footer class="site-footer">
+    <p>Built with <strong>s-s-generator</strong> — a fast static site generator written in Rust.</p>
+  </footer>
 </body>
 </html>

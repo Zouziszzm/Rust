@@ -5,6 +5,10 @@ use serde::Deserialize;
 pub struct FrontMatter {
     pub title: Option<String>,
     pub date: Option<String>,
+    /// Short page description (used in <meta> tags if the template supports it)
+    pub description: Option<String>,
+    /// Override the default template for this page (relative to the templates/ dir)
+    pub template: Option<String>,
 }
 
 pub struct ParsedMarkdown<'a> {
@@ -77,4 +81,13 @@ mod tests {
         let raw = "---\ntitle: [unclosed\n---\nbody\n";
         assert!(parse_front_matter(raw).is_err());
     }
+
+    #[test]
+    fn parses_description_and_template() {
+        let raw = "---\ntitle: X\ndescription: A short desc\ntemplate: post.html\n---\nbody\n";
+        let parsed = parse_front_matter(raw).unwrap();
+        assert_eq!(parsed.front_matter.description.as_deref(), Some("A short desc"));
+        assert_eq!(parsed.front_matter.template.as_deref(), Some("post.html"));
+    }
 }
+

@@ -1,6 +1,6 @@
 ---
 title: Static Site Generator
-subtext: A small static site generator written in Rust with markdown, YAML front-matter, and HTML templates.
+subtext: Fast, zero-dependency static site generator with Markdown, YAML front-matter, HTML templates, and a built-in dev server.
 order: 4
 portfolioMode: summary
 date: Jun 2026
@@ -8,41 +8,90 @@ stack: [Rust, pulldown-cmark, serde, clap]
 extent: [Develop]
 contribution: Solo Developer
 category: Personal
+images:
+  - https://raw.githubusercontent.com/Zouziszzm/Rust/main/s-s-generator/screenshots/01-home-page.png
+  - https://raw.githubusercontent.com/Zouziszzm/Rust/main/s-s-generator/screenshots/02-about-page.png
 ---
 
 # s-s-generator
 
 ## Portfolio
 
-**s-s-generator** is a small static site generator written in Rust. You write content as markdown files with YAML front-matter, point the tool at a template, and it walks your content tree and writes HTML into `dist/` — the same mental model as Hugo or Eleventy, but small enough to read the whole implementation in an afternoon.
+**s-s-generator** is a lightweight, zero-dependency static site generator written in Rust. You write content as Markdown files with YAML front-matter, define HTML layout templates with simple `{{placeholders}}`, and it recursively walks your content tree to emit a ready-to-deploy static website into `dist/`.
 
-The pipeline is deliberately simple: parse front-matter with `serde_yaml`, convert markdown body to HTML with `pulldown-cmark`, inject `{{title}}`, `{{date}}`, and `{{content}}` into an HTML layout, and mirror the folder structure under `dist/`. Static assets like CSS sitting next to markdown get copied through unchanged. A `--file` flag lets you rebuild a single page while iterating instead of the whole site.
+The pipeline is deliberately transparent and fast: parse front-matter with `serde_yaml`, render Markdown into HTML with `pulldown-cmark`, inject variables (`{{title}}`, `{{date}}`, `{{description}}`, `{{content}}`) into HTML templates, and copy static assets like CSS automatically. Any unused placeholders are automatically cleaned up, and pages can override their layout via a `template:` front-matter field.
 
-I built it to understand what frameworks like Next and Astro abstract away — how routing maps to files, how templates compose, and how a recursive directory walk turns into a publishable tree. It's not meant to compete with production SSGs; it's a clear reference for the core mechanics.
+In addition to full site builds with coloured progress logging and build timing, it includes an `init` command to scaffold fresh projects and a built-in HTTP dev server (`ssg serve`) implemented using `std` only to instantly preview pages in the browser.
 
-Nested paths work out of the box (`content/posts/hello.md` → `dist/posts/hello.html`), and `--clean` wipes the output folder before each full build so stale pages don't linger.
+### Features
+
+- **Markdown First**: GFM tables, code blocks, lists, blockquotes, and headings parsed directly via `pulldown-cmark`.
+- **YAML Front-Matter**: Configurable metadata (`title`, `date`, `description`, `template`) parsed cleanly at the top of every page.
+- **HTML Layout Templates**: Flexible `{{placeholder}}` templating with support for per-page template overrides and automatic cleanup of unfilled tokens.
+- **Recursive Directory Builds**: Nested content structures (`content/posts/hello.md` → `dist/posts/hello.html`) are preserved seamlessly.
+- **Built-in Local HTTP Server**: Zero-dependency `ssg serve` command to instantly preview your site locally on `http://localhost:3000`.
+- **Project Scaffolding**: `ssg init <dir>` creates a fully configured starter project with templates, styles, and sample content.
+- **Asset Pipeline**: Non-markdown files (CSS, images, fonts) are copied into `dist/` automatically.
 
 ### Usage
 
-```bash
-cargo run -- build --clean
-```
+Install globally or run via Cargo:
 
 ```bash
-ssg build --input content --output dist --template templates/default.html --clean
+cargo install --path .
+```
+
+Scaffold a new project:
+
+```bash
+ssg init my-site
+cd my-site
+```
+
+Build the static site:
+
+```bash
+# Build into dist/
+ssg build
+
+# Clean build (wipes dist/ first)
+ssg build --clean
+```
+
+Preview locally:
+
+```bash
+# Serves dist/ on http://localhost:3000
+ssg serve
+
+# Specify custom port or directory
+ssg serve --port 8080 --dir dist
+```
+
+### CLI Reference
+
+```
+ssg <COMMAND>
+
+Commands:
+  build  Build HTML from Markdown content
+  init   Scaffold a new site project with example content and a template
+  serve  Serve the output directory on a local HTTP port for previewing
+  help   Print this message or the help of the given subcommand(s)
 ```
 
 ## Development
 
 ```bash
+cargo build
 cargo test
 ```
 
 ## Stack
 
 - **Rust** (edition 2021)
-- **pulldown-cmark** — markdown to HTML
-- **serde + serde_yaml** — front-matter deserialization
-- **walkdir** — recursive directory traversal
-- **clap** — CLI
-- **anyhow** — error handling
+- **pulldown-cmark** — Markdown to HTML parser
+- **serde + serde_yaml** — Front-matter parsing
+- **walkdir** — Recursive directory traversal
+- **clap** — Declarative CLI parser
+- **anyhow** — Error handling
