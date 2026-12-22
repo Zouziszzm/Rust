@@ -65,3 +65,7 @@ cargo run --bin chat-server
 cargo run
 cargo test
 ```
+
+<!-- portfolio-jp
+**s-c-s**（Simple Channel Chat）は、Rustで構築されたチャンネル機能・ダイレクトメッセージ・マルチタブ会話対応のターミナルチャットCLIです。外部アカウントやWebサービスを必要とせず、ローカルネットワークやTailscaleなどのVPN上で軽量なTCPサーバーを介して動作し、リアルタイムの`/dm`オートコンプリートやメンバー検索ダイアログを備えています。
+-->

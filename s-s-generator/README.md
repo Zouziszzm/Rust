@@ -95,3 +95,7 @@ cargo test
 - **walkdir** — Recursive directory traversal
 - **clap** — Declarative CLI parser
 - **anyhow** — Error handling
+
+<!-- portfolio-jp
+**s-s-generator**（Static Site Generator）は、Rustで構築された高速な静的サイトジェネレーターです。MarkdownコンテンツとテンプレートからクリーンなHTMLページを生成し、ローカルプレビューやシンプルなデプロイに対応しています。
+-->
